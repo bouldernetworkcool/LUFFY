@@ -1,0 +1,56 @@
+name: Temporary README TODO fix
+
+on:
+  push:
+    branches:
+      - dev
+    paths:
+      - .github/workflows/temp-readme-todo-fix.yml
+
+permissions:
+  contents: write
+
+jobs:
+  fix-readme:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Apply targeted README fixes
+        run: |
+          set -euo pipefail
+          git config user.name "bouldernetworkcool"
+          git config user.email "rivaakter28131@gmail.com"
+
+          python3 - <<'PY'
+from pathlib import Path
+
+path = Path("README.md")
+text = path.read_text()
+
+bad_line = "- [ ] **luffy/verl/verl/third_party/vllm/vllm_v_0_4_2/worker.py:301** - (sgm): check whether need this\n"
+if bad_line not in text:
+    raise SystemExit("Unexpected duplicate v0_4_2 worker line not found")
+text = text.replace(bad_line, "", 1)
+
+anchor = "- [ ] **luffy/verl/verl/workers/sharding_manager/fsdp_vllm.py:122** - Current impl doesn't consider FSDP with torch micro-dp\n"
+restored_line = anchor + "- [ ] **luffy/verl/verl/workers/sharding_manager/fsdp_vllm.py:130** - shall we build a micro_dp group for vllm when integrating with vLLM?\n"
+if anchor not in text:
+    raise SystemExit("fsdp_vllm.py:122 anchor not found")
+text = text.replace(anchor, restored_line, 1)
+
+text = text.rstrip("\n") + "\n\n"
+path.write_text(text)
+PY
+
+          git add README.md
+          if git diff --cached --quiet; then
+            echo "README already consistent"
+          else
+            git commit -m "docs: fix TODO list consistency"
+            git push origin dev
+          fi
